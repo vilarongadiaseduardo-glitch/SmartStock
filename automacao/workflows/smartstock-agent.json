@@ -1,0 +1,89 @@
+{
+  "name": "SmartStock - Agente de Estoque",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smartstock/chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-smartstock",
+      "name": "Webhook do SmartStock",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Voce interpreta comandos de estoque em portugues e deve preservar a mensagem principal do usuario."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.body.message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "modelo-ia-smartstock",
+      "name": "Modelo de IA",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [520, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "CONFIGURAR_CREDENCIAL_OPENAI",
+          "name": "OpenAI SmartStock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:3000/api/agent/chat",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ message: ($json.output || $json.text || $json.message || 'listar produtos') }) }}",
+        "options": {}
+      },
+      "id": "api-smartstock",
+      "name": "Consultar API SmartStock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "responder-smartstock",
+      "name": "Responder ao Usuario",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [1080, 300]
+    }
+  ],
+  "connections": {
+    "Webhook do SmartStock": {
+      "main": [[{"node": "Modelo de IA", "type": "main", "index": 0}]]
+    },
+    "Modelo de IA": {
+      "main": [[{"node": "Consultar API SmartStock", "type": "main", "index": 0}]]
+    },
+    "Consultar API SmartStock": {
+      "main": [[{"node": "Responder ao Usuario", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "tags": [{"name": "SmartStock"}]
+}

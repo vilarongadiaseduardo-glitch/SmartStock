@@ -1,0 +1,15 @@
+{
+  "name": "smartstock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartStock - gestao inteligente de estoque",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

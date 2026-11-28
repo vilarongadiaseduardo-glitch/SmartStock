@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartStock</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="layout">
+    <header>
+      <div><p class="eyebrow">GESTAO INTELIGENTE</p><h1>SmartStock</h1></div>
+      <span id="status" class="status">Verificando API...</span>
+    </header>
+    <section class="cards" id="summary"></section>
+    <section class="grid">
+      <article class="panel">
+        <div class="panel-title"><h2>Produtos</h2><button id="refresh">Atualizar</button></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Produto</th><th>SKU</th><th>Estoque</th><th>Minimo</th><th>Preco</th></tr></thead>
+            <tbody id="products"></tbody>
+          </table>
+        </div>
+      </article>
+      <aside class="panel chat">
+        <h2>Assistente do estoque</h2>
+        <div id="messages" class="messages" aria-live="polite">
+          <div class="message bot">Experimente: "listar produtos", "estoque baixo" ou "entrada de 5 unidades do Notebook Dell".</div>
+        </div>
+        <form id="chat-form">
+          <input id="chat-input" placeholder="Pergunte sobre o estoque..." autocomplete="off">
+          <button type="submit">Enviar</button>
+        </form>
+      </aside>
+    </section>
+    <section class="panel form-panel">
+      <h2>Nova movimentacao</h2>
+      <form id="movement-form">
+        <select id="product-select" required></select>
+        <select id="movement-type" required><option value="entrada">Entrada</option><option value="saida">Saida</option></select>
+        <input id="movement-quantity" type="number" min="1" value="1" required>
+        <button type="submit">Registrar</button>
+      </form>
+    </section>
+  </main>
+  <script src="/fun.js"></script>
+</body>
+</html>

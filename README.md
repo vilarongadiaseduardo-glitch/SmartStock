@@ -1,43 +1,129 @@
-# SmartStock - Plataforma Inteligente de Gestão de Estoque
+# SmartStock
 
-O **SmartStock** é uma plataforma web desenvolvida para facilitar o gerenciamento de estoque de pequenas e médias empresas.
-
-O sistema tem como objetivo centralizar o controle de produtos, registrar entradas e saídas, acompanhar quantidades disponíveis e alertar sobre produtos que atingiram o estoque mínimo.
-
-Além disso, o projeto contará com recursos de Inteligência Artificial e automações utilizando N8N, permitindo consultas em linguagem natural e envio automático de alertas de reposição.
+SmartStock é um protótipo funcional de gestão de estoque com API REST, interface web, PostgreSQL, assistente de linguagem natural e integração preparada para n8n.
 
 ## Funcionalidades
 
-- Cadastro, consulta, edição e exclusão de produtos.
-- Registro de entradas e saídas de estoque.
-- Histórico de movimentações.
-- Controle de estoque mínimo e alertas de reposição.
-- Dashboard com indicadores de estoque.
-- Relatórios de produtos e movimentações.
-- Consultas inteligentes com IA.
-- Automações utilizando N8N.
+- Cadastro e consulta de produtos.
+- Entrada e saída de estoque.
+- Quantidade disponível e estoque mínimo.
+- Produtos que precisam de reposição.
+- Relatório básico de estoque.
+- Chat de comandos em linguagem natural.
+- API REST documentada no formato Swagger/OpenAPI.
+- Workflow n8n exportado.
 
-## Tecnologias utilizadas
+## Arquitetura
 
-- React
-- Vite
-- Tailwind CSS
-- Node.js
-- Express
-- PostgreSQL
-- N8N
-- Inteligência Artificial
+```text
+Usuário / Front-end
+        |
+        v
+n8n Webhook + Agente de IA
+        |
+        v
+API REST SmartStock
+        |
+        v
+PostgreSQL
+```
 
-## Estrutura do projeto
+O front-end pode conversar diretamente com a API. O n8n recebe mensagens no webhook, envia a solicitação ao agente de IA e usa a API para consultar ou alterar os dados.
+
+## Tecnologias
+
+- HTML, CSS e JavaScript.
+- Node.js e Express.
+- PostgreSQL.
+- n8n.
+- Docker Compose.
+
+## Executar sem Docker
+
+```bash
+npm install
+npm start
+```
+
+A aplicação abre em `http://localhost:3000`. Sem `DATABASE_URL`, usa armazenamento em memória para permitir testes rápidos. Com PostgreSQL:
+
+```bash
+DATABASE_URL=postgres://usuario:senha@localhost:5432/smartstock npm start
+```
+
+## Executar com Docker
+
+```bash
+docker compose up --build
+```
+
+- SmartStock: `http://localhost:3000`
+- n8n: `http://localhost:5678`
+- PostgreSQL: porta `5432`
+
+O banco é criado pelas migrações em `database/migrations/`; os dados iniciais estão em `database/seeds/`.
+
+## API
+
+Swagger: `http://localhost:3000/api/swagger.json`
+
+Principais endpoints:
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| GET | `/api/health` | Estado da API e banco |
+| GET | `/api/products` | Lista produtos |
+| GET | `/api/products/:id` | Consulta produto |
+| POST | `/api/products` | Cadastra produto |
+| PUT | `/api/products/:id` | Atualiza produto |
+| POST | `/api/movements` | Entrada ou saída |
+| GET | `/api/low-stock` | Produtos abaixo do mínimo |
+| GET | `/api/report` | Relatório básico |
+| POST | `/api/agent/chat` | Comando em linguagem natural |
+
+Exemplos de comandos:
+
+- `listar produtos`
+- `pesquisar Notebook Dell`
+- `quantidade do Mouse Logitech`
+- `entrada de 5 unidades do Notebook Dell`
+- `saida de 2 unidades do Mouse Logitech`
+- `estoque baixo`
+- `gerar relatório`
+
+## n8n
+
+1. Inicie os serviços com Docker.
+2. Acesse `http://localhost:5678`.
+3. Importe `automacao/workflows/smartstock-agent.json`.
+4. Configure a credencial do modelo de IA no nó OpenAI.
+5. Ative o workflow.
+
+Webhook: `POST http://localhost:5678/webhook/smartstock/chat`
+
+Corpo:
+
+```json
+{"message":"qual produto está abaixo do mínimo?"}
+```
+
+## Testes
+
+```bash
+npm test
+```
+
+## Estrutura
 
 ```text
 SmartStock/
-├── docs/
-├── frontend/
 ├── backend/
+├── frontend/
 ├── database/
 │   ├── migrations/
-│   ├── seeds/
-│   └── script/
-├── automacao/
+│   └── seeds/
+├── automacao/workflows/
+├── docs/
+├── docker-compose.yml
 └── README.md
+```

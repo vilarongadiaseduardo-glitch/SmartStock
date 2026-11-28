@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: smartstock
+      POSTGRES_USER: smartstock
+      POSTGRES_PASSWORD: smartstock
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d
+      - ./database/seeds/001_seed_products.sql:/docker-entrypoint-initdb.d/002_seed_products.sql:ro
+    ports:
+      - "5432:5432"
+
+  backend:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm start"
+    volumes:
+      - .:/app
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://smartstock:smartstock@postgres:5432/smartstock
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+    volumes:
+      - n8n_data:/home/node/.n8n
+    ports:
+      - "5678:5678"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  n8n_data:
