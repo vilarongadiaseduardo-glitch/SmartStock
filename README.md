@@ -1,5 +1,4 @@
-# SmartStock
-# martStock – Plataforma Inteligente de Gestão de Estoque
+# SmartStock - Plataforma Inteligente de Gestão de Estoque
 
 O **SmartStock** é uma plataforma web desenvolvida para facilitar o gerenciamento de estoque de pequenas e médias empresas.
 
@@ -32,9 +31,13 @@ Além disso, o projeto contará com recursos de Inteligência Artificial e autom
 ## Estrutura do projeto
 
 ```text
-smartstock/
+SmartStock/
 ├── docs/
 ├── frontend/
 ├── backend/
+├── database/
+│   ├── migrations/
+│   ├── seeds/
+│   └── script/
 ├── automacao/
 └── README.md
