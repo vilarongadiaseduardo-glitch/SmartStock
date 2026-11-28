@@ -1,5 +1,5 @@
 # SmartStock
-# 📦 SmartStock – Plataforma Inteligente de Gestão de Estoque
+# martStock – Plataforma Inteligente de Gestão de Estoque
 
 O **SmartStock** é uma plataforma web desenvolvida para facilitar o gerenciamento de estoque de pequenas e médias empresas.
 
@@ -7,7 +7,7 @@ O sistema tem como objetivo centralizar o controle de produtos, registrar entrad
 
 Além disso, o projeto contará com recursos de Inteligência Artificial e automações utilizando N8N, permitindo consultas em linguagem natural e envio automático de alertas de reposição.
 
-## 🚀 Funcionalidades
+## Funcionalidades
 
 - Cadastro, consulta, edição e exclusão de produtos.
 - Registro de entradas e saídas de estoque.
@@ -18,7 +18,7 @@ Além disso, o projeto contará com recursos de Inteligência Artificial e autom
 - Consultas inteligentes com IA.
 - Automações utilizando N8N.
 
-## 🛠️ Tecnologias utilizadas
+## Tecnologias utilizadas
 
 - React
 - Vite
@@ -29,7 +29,7 @@ Além disso, o projeto contará com recursos de Inteligência Artificial e autom
 - N8N
 - Inteligência Artificial
 
-## 📁 Estrutura do projeto
+## Estrutura do projeto
 
 ```text
 smartstock/
