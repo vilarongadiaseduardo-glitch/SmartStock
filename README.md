@@ -140,11 +140,75 @@ SmartStock/
 
 ## 6. Como executar
 
-### 6.1 Com Docker (recomendado)
+### 6.1 Pre-requisitos
+
+Escolha uma das duas formas abaixo.
+
+**Opção com Docker (recomendado):**
+
+- Git
+- Docker Desktop (Windows/macOS) ou Docker Engine + Docker Compose (Linux)
+
+**Opção sem Docker:**
+
+- Git
+- Node.js 20 ou superior
+- npm (instalado junto com o Node.js)
+- PostgreSQL 16 opcional, caso não queira usar o armazenamento em memória
+
+Para confirmar as instalações:
+
+```bash
+git --version
+docker --version
+docker compose version
+node --version
+npm --version
+```
+
+### 6.2 Clonar o projeto
+
+```bash
+git clone https://github.com/vilarongadiaseduardo-glitch/SmartStock.git
+cd SmartStock
+```
+
+No GitHub, o endereço pode ser obtido pelo botão **Code → HTTPS**.
+
+### 6.3 Configurar variáveis de ambiente
+
+Esta configuração é opcional para executar o projeto básico.
+
+**Windows PowerShell:**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**Linux/macOS:**
+
+```bash
+cp .env.example .env
+```
+
+Abra o arquivo `.env` e retire os `#` das opções que quiser usar:
+
+- `DATABASE_URL`: conexão PostgreSQL ao executar fora do Docker
+- `OPENAI_API_KEY`: habilita o modelo de IA
+- `OPENAI_MODEL`: modelo usado; o padrão é `gpt-4o-mini`
+- `OPENAI_BASE_URL`: URL de provedores compatíveis com a API OpenAI
+- `N8N_WEBHOOK_URL`: endereço do webhook do n8n
+- `PORT`: porta da aplicação
+
+Nunca envie arquivos `.env` ou chaves reais para o GitHub. O arquivo já está incluído em `.gitignore`.
+
+### 6.4 Com Docker (recomendado)
 
 ```bash
 docker compose up --build
 ```
+
+Na primeira execução, aguarde a inicialização do PostgreSQL e das migrações. Depois, acesse:
 
 | Serviço | URL |
 |---|---|
@@ -154,7 +218,23 @@ docker compose up --build
 
 O banco é criado pelas migrações em `database/migrations/` e populado por `database/seeds/`.
 
-### 6.2 Sem Docker
+Comandos úteis:
+
+```bash
+# iniciar em segundo plano
+docker compose up -d --build
+
+# acompanhar os logs
+docker compose logs -f
+
+# encerrar os serviços
+docker compose down
+
+# encerrar e apagar os dados persistidos do banco/n8n
+docker compose down -v
+```
+
+### 6.5 Sem Docker
 
 ```bash
 npm install
@@ -163,11 +243,18 @@ npm start
 
 Acesse http://localhost:3000. Sem `DATABASE_URL`, a aplicação usa armazenamento em memória (com dados de demonstração), ideal para testar rapidamente.
 
+Modo desenvolvimento com reinicialização automática:
+
+```bash
+npm run dev
+```
+
 Com PostgreSQL:
 
 ```bash
 # Windows PowerShell
-$env:DATABASE_URL="postgres://smartstock:smartstock@localhost:5432/smartstock"; npm start
+$env:DATABASE_URL="postgres://smartstock:smartstock@localhost:5432/smartstock"
+npm start
 ```
 
 ```bash
@@ -175,7 +262,9 @@ $env:DATABASE_URL="postgres://smartstock:smartstock@localhost:5432/smartstock"; 
 DATABASE_URL=postgres://smartstock:smartstock@localhost:5432/smartstock npm start
 ```
 
-### 6.3 Variáveis de ambiente
+Para criar o banco local, inicie um PostgreSQL chamado `smartstock` com usuário e senha `smartstock`, execute os arquivos de `database/migrations/` na ordem e depois o arquivo `database/seeds/001_seed_products.sql`.
+
+### 6.6 Variáveis de ambiente
 
 | Variável | Padrão | Descrição |
 |---|---|---|

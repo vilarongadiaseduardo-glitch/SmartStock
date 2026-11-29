@@ -24,6 +24,7 @@ services:
       # IA (opcional): defina OPENAI_API_KEY no .env para o agente usar o modelo
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       # Integracao n8n (opcional): habilita o botao "via n8n" e o proxy /api/agent/model
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
     ports:
