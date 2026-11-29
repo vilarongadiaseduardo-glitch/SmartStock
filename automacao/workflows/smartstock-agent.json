@@ -1,5 +1,9 @@
 {
-  "name": "SmartStock - Agente de Estoque",
+  "name": "SmartStock - Agente Inteligente de Estoque",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "Agente de IA conectado ao banco PostgreSQL do SmartStock via API REST. Recebe comandos em linguagem natural pelo webhook, interpreta com o modelo (AI Agent + ferramentas HTTP) e responde ao usuario. A logica das operacoes fica no no 'Ferramenta SmartStock', que valida ou atualiza produtos diretamente pela API."
+  },
   "nodes": [
     {
       "parameters": {
@@ -12,30 +16,70 @@
       "name": "Webhook do SmartStock",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [260, 300]
+      "position": [-600, 300],
+      "webhookId": "smartstock-chat"
     },
     {
       "parameters": {
-        "model": "gpt-4o-mini",
-        "messages": {
-          "values": [
+        "jsCode": "// Valida o payload recebido pelo webhook (tratamento basico de erros)\nconst out = [];\n\nfor (const item of $input.all()) {\n  const body = item.json.body ?? item.json;\n  const message = String(body.message ?? '').trim();\n  const sessionId = String(body.sessionId ?? body.session_id ?? 'default');\n\n  if (!message) {\n    out.push({ json: { ok: false, reply: 'Informe uma mensagem, por exemplo: \"quais produtos estao abaixo do minimo?\".', error: 'mensagem_ausente', sessionId } });\n    continue;\n  }\n\n  out.push({ json: { ok: true, message, sessionId } });\n}\n\nreturn out;"
+      },
+      "id": "validar-entrada",
+      "name": "Validar Entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-380, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
             {
-              "role": "system",
-              "content": "Voce interpreta comandos de estoque em portugues e deve preservar a mensagem principal do usuario."
-            },
-            {
-              "role": "user",
-              "content": "={{ $json.body.message }}"
+              "id": "cond-ok",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
             }
-          ]
+          ],
+          "combinator": "and"
         },
         "options": {}
       },
-      "id": "modelo-ia-smartstock",
-      "name": "Modelo de IA",
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.8,
-      "position": [520, 300],
+      "id": "mensagem-valida",
+      "name": "Mensagem Valida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-150, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "Voce e o Agente SmartStock, especialista em gestao de estoque.\n\nRegras:\n1. Responda sempre em portugues do Brasil, de forma curta e objetiva.\n2. Use SEMPRE a ferramenta SmartStock para obter ou alterar dados reais. Nunca invente produtos, quantidades ou valores.\n3. A ferramenta SmartStock aceita as operacoes: consultar_produtos, pesquisar_produto, consultar_estoque, registrar_entrada, registrar_saida, atualizar_produto, consultar_alertas, gerar_relatorio.\n4. Para registrar movimentacao informe o nome ou SKU do produto e a quantidade. Se a API recusar por saldo insuficiente, explique ao usuario.\n5. Formate dinheiro em reais (R$ 1.234,56) e quantidades acompanhadas de \"unidades\".\n6. Se a ferramenta retornar erro, explique de forma amigavel o que aconteceu."
+        }
+      },
+      "id": "agente-smartstock",
+      "name": "Agente de IA SmartStock",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [120, 300]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": { "temperature": 0.2 }
+      },
+      "id": "modelo-openai",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [0, 560],
       "credentials": {
         "openAiApi": {
           "id": "CONFIGURAR_CREDENCIAL_OPENAI",
@@ -45,19 +89,36 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://backend:3000/api/agent/chat",
-        "sendBody": true,
-        "contentType": "raw",
-        "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ message: ($json.output || $json.text || $json.message || 'listar produtos') }) }}",
-        "options": {}
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Validar Entrada').item.json.sessionId }}",
+        "contextWindowLength": 10
       },
-      "id": "api-smartstock",
-      "name": "Consultar API SmartStock",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [800, 300]
+      "id": "memoria-conversa",
+      "name": "Memoria da Conversa",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [140, 560]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Executa operacoes reais no estoque SmartStock. Informe a operacao: consultar_produtos (lista tudo), pesquisar_produto (produto), consultar_estoque (produto), registrar_entrada (produto, quantidade), registrar_saida (produto, quantidade), atualizar_produto (produto, price, min_quantity), consultar_alertas (produtos abaixo do minimo) ou gerar_relatorio (totais do estoque).",
+        "jsCode": "// Ferramenta unica do agente: executa uma operacao na API REST do SmartStock\nconst BASE = $env.SMARTSTOCK_API_URL || 'http://backend:3000';\nconst operacao = String($fromAI('operacao', 'consultar_produtos | pesquisar_produto | consultar_estoque | registrar_entrada | registrar_saida | atualizar_produto | consultar_alertas | gerar_relatorio', 'string')).trim();\nconst produto = String($fromAI('produto', 'Nome ou SKU do produto (quando aplicavel)', 'string', '')).trim();\nconst quantidade = Number($fromAI('quantidade', 'Quantidade inteira (entradas e saidas)', 'number', 0));\nconst price = $fromAI('price', 'Novo preco (opcional)', 'number', 0);\nconst minQuantity = $fromAI('min_quantity', 'Novo estoque minimo (opcional)', 'number', 0);\n\nconst headers = { 'Content-Type': 'application/json' };\n\nasync function api(method, path, body) {\n  const res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });\n  const text = await res.text();\n  let json;\n  try { json = text ? JSON.parse(text) : {}; } catch (e) { json = { raw: text }; }\n  if (!res.ok) return { ok: false, status: res.status, error: json.error || 'Erro na API SmartStock' };\n  return { ok: true, data: json };\n}\n\nlet result;\nswitch (operacao) {\n  case 'consultar_produtos':\n    result = await api('GET', '/api/products');\n    break;\n  case 'pesquisar_produto':\n  case 'consultar_estoque':\n    result = await api('GET', '/api/products/search?q=' + encodeURIComponent(produto));\n    break;\n  case 'registrar_entrada':\n  case 'registrar_saida':\n    result = await api('POST', '/api/movements', {\n      product: produto,\n      type: operacao === 'registrar_entrada' ? 'entrada' : 'saida',\n      quantity: quantidade,\n      reason: 'Movimentacao via agente n8n',\n      source: 'n8n'\n    });\n    break;\n  case 'atualizar_produto': {\n    const found = await api('GET', '/api/products/search?q=' + encodeURIComponent(produto));\n    if (!found.ok) { result = found; break; }\n    const changes = {};\n    if (price > 0) changes.price = price;\n    if (minQuantity > 0) changes.min_quantity = minQuantity;\n    if (!Object.keys(changes).length) { result = { ok: false, error: 'Informe price ou min_quantity para atualizar.' }; break; }\n    result = await api('PUT', '/api/products/' + found.data.id, changes);\n    break;\n  }\n  case 'consultar_alertas':\n    result = await api('GET', '/api/alerts');\n    break;\n  case 'gerar_relatorio':\n    result = await api('GET', '/api/report');\n    break;\n  default:\n    result = { ok: false, error: 'Operacao desconhecida: ' + operacao };\n}\n\nreturn [{ json: result }];"
+      },
+      "id": "tool-smartstock",
+      "name": "Ferramenta SmartStock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [280, 560]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Padroniza a resposta que volta para o SmartStock\nconst input = $input.first().json;\nreturn [{\n  json: {\n    reply: String(input.output ?? input.text ?? input.message ?? 'Nao consegui gerar uma resposta.'),\n    source: 'n8n',\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "formatar-resposta",
+      "name": "Formatar Resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1380, 300]
     },
     {
       "parameters": {
@@ -65,25 +126,63 @@
         "responseBody": "={{ $json }}",
         "options": {}
       },
-      "id": "responder-smartstock",
+      "id": "responder-usuario",
       "name": "Responder ao Usuario",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
-      "position": [1080, 300]
+      "position": [1600, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "erro-reply", "name": "reply", "value": "={{ $json.reply }}", "type": "string" },
+            { "id": "erro-flag", "name": "error", "value": "={{ $json.error }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "resposta-erro",
+      "name": "Resposta de Erro",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [120, 100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": { "responseCode": 400 }
+      },
+      "id": "responder-erro",
+      "name": "Responder Erro",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [340, 100]
     }
   ],
   "connections": {
-    "Webhook do SmartStock": {
-      "main": [[{"node": "Modelo de IA", "type": "main", "index": 0}]]
+    "Webhook do SmartStock": { "main": [[{ "node": "Validar Entrada", "type": "main", "index": 0 }]] },
+    "Validar Entrada": { "main": [[{ "node": "Mensagem Valida?", "type": "main", "index": 0 }]] },
+    "Mensagem Valida?": {
+      "main": [
+        [{ "node": "Agente de IA SmartStock", "type": "main", "index": 0 }],
+        [{ "node": "Resposta de Erro", "type": "main", "index": 0 }]
+      ]
     },
-    "Modelo de IA": {
-      "main": [[{"node": "Consultar API SmartStock", "type": "main", "index": 0}]]
-    },
-    "Consultar API SmartStock": {
-      "main": [[{"node": "Responder ao Usuario", "type": "main", "index": 0}]]
-    }
+    "Agente de IA SmartStock": { "main": [[{ "node": "Formatar Resposta", "type": "main", "index": 0 }]] },
+    "Formatar Resposta": { "main": [[{ "node": "Responder ao Usuario", "type": "main", "index": 0 }]] },
+    "Resposta de Erro": { "main": [[{ "node": "Responder Erro", "type": "main", "index": 0 }]] },
+    "OpenAI Chat Model": { "ai_languageModel": [[{ "node": "Agente de IA SmartStock", "type": "ai_languageModel", "index": 0 }]] },
+    "Memoria da Conversa": { "ai_memory": [[{ "node": "Agente de IA SmartStock", "type": "ai_memory", "index": 0 }]] },
+    "Ferramenta SmartStock": { "ai_tool": [[{ "node": "Agente de IA SmartStock", "type": "ai_tool", "index": 0 }]] }
   },
+  "pinData": {},
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true },
+  "staticData": null,
+  "tags": [{ "name": "SmartStock" }],
   "active": false,
-  "settings": {"executionOrder": "v1"},
-  "tags": [{"name": "SmartStock"}]
+  "versionId": "2",
+  "id": "smartstock-agent",
+  "triggerCount": 0
 }

@@ -3,47 +3,571 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SmartStock</title>
+  <title>SmartStock — Gestão Inteligente de Estoque</title>
+  <meta name="description" content="SmartStock: plataforma de gestão de estoque com agente de Inteligência Artificial, automação n8n e banco PostgreSQL.">
   <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236366f1'/%3E%3Cpath d='M28 38h44M28 50h44M28 62h28' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
-  <main class="layout">
-    <header>
-      <div><p class="eyebrow">GESTAO INTELIGENTE</p><h1>SmartStock</h1></div>
-      <span id="status" class="status">Verificando API...</span>
-    </header>
-    <section class="cards" id="summary"></section>
-    <section class="grid">
-      <article class="panel">
-        <div class="panel-title"><h2>Produtos</h2><button id="refresh">Atualizar</button></div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Produto</th><th>SKU</th><th>Estoque</th><th>Minimo</th><th>Preco</th></tr></thead>
-            <tbody id="products"></tbody>
-          </table>
+  <div class="app">
+    <!-- ---------------------------------------------------------- -->
+    <!-- Sidebar                                                    -->
+    <!-- ---------------------------------------------------------- -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg>
         </div>
-      </article>
-      <aside class="panel chat">
-        <h2>Assistente do estoque</h2>
-        <div id="messages" class="messages" aria-live="polite">
-          <div class="message bot">Experimente: "listar produtos", "estoque baixo" ou "entrada de 5 unidades do Notebook Dell".</div>
+        <div>
+          <strong>SmartStock</strong>
+          <small>Gestão inteligente</small>
         </div>
-        <form id="chat-form">
-          <input id="chat-input" placeholder="Pergunte sobre o estoque..." autocomplete="off">
-          <button type="submit">Enviar</button>
-        </form>
-      </aside>
-    </section>
-    <section class="panel form-panel">
-      <h2>Nova movimentacao</h2>
-      <form id="movement-form">
-        <select id="product-select" required></select>
-        <select id="movement-type" required><option value="entrada">Entrada</option><option value="saida">Saida</option></select>
-        <input id="movement-quantity" type="number" min="1" value="1" required>
-        <button type="submit">Registrar</button>
+      </div>
+
+      <nav class="nav">
+        <p class="nav-label">Principal</p>
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="products">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7l-8-4-8 4v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4M12 21V11"/></svg>
+          <span>Produtos</span>
+          <em class="nav-count" id="nav-products-count">0</em>
+        </button>
+        <button class="nav-item" data-view="movements">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17V7m0 0L3 11m4-4l4 4"/><path d="M17 7v10m0 0l4-4m-4 4l-4-4"/></svg>
+          <span>Movimentações</span>
+        </button>
+        <button class="nav-item" data-view="agent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="4"/><circle cx="9" cy="13" r="1.4" fill="currentColor"/><circle cx="15" cy="13" r="1.4" fill="currentColor"/><path d="M12 7V3m-3 0h6"/></svg>
+          <span>Agente de IA</span>
+          <i class="nav-dot"></i>
+        </button>
+
+        <p class="nav-label">Gestão</p>
+        <button class="nav-item" data-view="alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 004 0"/></svg>
+          <span>Alertas</span>
+          <em class="nav-count danger" id="nav-alerts-count">0</em>
+        </button>
+        <button class="nav-item" data-view="reports">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+          <span>Relatórios</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+          <span>Configurações</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="integration-card">
+          <p class="integration-title">Automação n8n</p>
+          <p class="integration-status"><i id="n8n-dot"></i><span id="n8n-status">verificando...</span></p>
+          <button class="link-btn" data-view="settings">Ver integração →</button>
+        </div>
+        <div class="user-card">
+          <div class="avatar">SS</div>
+          <div><strong>Equipe SmartStock</strong><small>Administrador</small></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ---------------------------------------------------------- -->
+    <!-- Conteúdo                                                   -->
+    <!-- ---------------------------------------------------------- -->
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="topbar-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="global-search" placeholder="Buscar produto, SKU ou categoria..." autocomplete="off">
+        </div>
+        <div class="topbar-actions">
+          <span class="status-pill" id="api-status"><i></i> Verificando API</span>
+          <button class="icon-btn" id="refresh-all" title="Atualizar dados">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-3-6.7M21 3v6h-6"/></svg>
+          </button>
+          <button class="btn btn-primary" id="new-product-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+            Novo produto
+          </button>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- ===================== DASHBOARD ===================== -->
+        <section class="view active" id="view-dashboard">
+          <div class="page-head">
+            <div>
+              <h1>Visão geral</h1>
+              <p>Acompanhe o estoque em tempo real com apoio do agente inteligente.</p>
+            </div>
+            <div class="page-head-actions">
+              <span class="chip" id="last-update">—</span>
+              <button class="btn btn-ghost" data-view="reports">Gerar relatório</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <article class="kpi">
+              <div class="kpi-icon indigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7l-8-4-8 4v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4M12 21V11"/></svg></div>
+              <div class="kpi-body">
+                <span>Produtos cadastrados</span>
+                <strong id="kpi-products">—</strong>
+                <small id="kpi-products-sub">carregando...</small>
+              </div>
+            </article>
+            <article class="kpi">
+              <div class="kpi-icon cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 4-6"/></svg></div>
+              <div class="kpi-body">
+                <span>Itens em estoque</span>
+                <strong id="kpi-items">—</strong>
+                <small id="kpi-items-sub">unidades disponíveis</small>
+              </div>
+            </article>
+            <article class="kpi">
+              <div class="kpi-icon emerald"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>
+              <div class="kpi-body">
+                <span>Valor em estoque</span>
+                <strong id="kpi-value">—</strong>
+                <small id="kpi-value-sub">custo total</small>
+              </div>
+            </article>
+            <article class="kpi">
+              <div class="kpi-icon rose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></div>
+              <div class="kpi-body">
+                <span>Reposição necessária</span>
+                <strong id="kpi-alerts">—</strong>
+                <small id="kpi-alerts-sub">produtos abaixo do mínimo</small>
+              </div>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="card chart-card">
+              <div class="card-head">
+                <div><h2>Estoque por categoria</h2><p>Distribuição de unidades disponíveis</p></div>
+                <span class="badge">tempo real</span>
+              </div>
+              <div class="bar-chart" id="category-chart"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <div><h2>Fluxo de 30 dias</h2><p>Entradas x saídas</p></div>
+              </div>
+              <div class="flow">
+                <div class="flow-item entrada">
+                  <span class="flow-arrow">↑</span>
+                  <div><small>Entradas</small><strong id="flow-in">—</strong></div>
+                </div>
+                <div class="flow-item saida">
+                  <span class="flow-arrow">↓</span>
+                  <div><small>Saídas</small><strong id="flow-out">—</strong></div>
+                </div>
+              </div>
+              <div class="flow-meta">
+                <div><small>Movimentações</small><strong id="flow-count">—</strong></div>
+                <div><small>Produtos zerados</small><strong id="flow-zero">—</strong></div>
+              </div>
+              <button class="btn btn-ghost full" data-view="movements">Registrar movimentação</button>
+            </article>
+          </div>
+
+          <div class="dashboard-grid two">
+            <article class="card">
+              <div class="card-head">
+                <div><h2>Alertas de reposição</h2><p>Produtos que precisam de atenção</p></div>
+                <button class="link-btn" data-view="alerts">Ver todos</button>
+              </div>
+              <ul class="alert-list" id="dashboard-alerts"></ul>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <div><h2>Últimas movimentações</h2><p>Entradas e saídas recentes</p></div>
+                <button class="link-btn" data-view="movements">Histórico</button>
+              </div>
+              <ul class="timeline" id="dashboard-movements"></ul>
+            </article>
+          </div>
+
+          <article class="card agent-banner">
+            <div class="agent-banner-text">
+              <span class="badge indigo">Agente de IA</span>
+              <h2>Converse com o estoque em linguagem natural</h2>
+              <p>"Quais produtos estão abaixo do mínimo?", "registre entrada de 10 do SSD Kingston" ou "gere um relatório do mês".</p>
+            </div>
+            <button class="btn btn-primary" data-view="agent">Abrir assistente</button>
+          </article>
+        </section>
+
+        <!-- ===================== PRODUTOS ===================== -->
+        <section class="view" id="view-products">
+          <div class="page-head">
+            <div>
+              <h1>Produtos</h1>
+              <p>Cadastro, consulta e atualização dos itens do estoque.</p>
+            </div>
+            <button class="btn btn-primary" id="new-product-btn-2">+ Novo produto</button>
+          </div>
+
+          <article class="card">
+            <div class="toolbar">
+              <div class="toolbar-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                <input id="product-search" placeholder="Buscar por nome, SKU ou categoria">
+              </div>
+              <select id="filter-status">
+                <option value="">Todos os status</option>
+                <option value="disponivel">Disponível</option>
+                <option value="critico">Abaixo do mínimo</option>
+                <option value="sem_estoque">Sem estoque</option>
+              </select>
+              <select id="filter-category"><option value="">Todas as categorias</option></select>
+              <button class="btn btn-ghost" id="clear-filters">Limpar</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Produto</th>
+                    <th>SKU</th>
+                    <th>Categoria</th>
+                    <th class="num">Estoque</th>
+                    <th class="num">Mínimo</th>
+                    <th class="num">Preço</th>
+                    <th class="num">Valor</th>
+                    <th>Status</th>
+                    <th class="actions-col">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="products-tbody"></tbody>
+              </table>
+            </div>
+            <div class="table-footer"><span id="products-count">0 produtos</span></div>
+          </article>
+        </section>
+
+        <!-- ===================== MOVIMENTAÇÕES ===================== -->
+        <section class="view" id="view-movements">
+          <div class="page-head">
+            <div>
+              <h1>Movimentações</h1>
+              <p>Registre entradas e saídas e consulte o histórico completo.</p>
+            </div>
+          </div>
+
+          <div class="movement-grid">
+            <article class="card">
+              <div class="card-head"><div><h2>Nova movimentação</h2><p>Atualiza o saldo do produto imediatamente</p></div></div>
+              <form id="movement-form" class="form">
+                <label>Produto
+                  <select id="movement-product" required></select>
+                </label>
+                <div class="segmented" id="movement-type-toggle">
+                  <button type="button" class="active" data-type="entrada">Entrada</button>
+                  <button type="button" data-type="saida">Saída</button>
+                </div>
+                <label>Quantidade
+                  <input id="movement-quantity" type="number" min="1" step="1" value="1" required>
+                </label>
+                <label>Motivo
+                  <input id="movement-reason" placeholder="Compra, venda, ajuste...">
+                </label>
+                <p class="hint" id="movement-hint">O saldo atual do produto selecionado aparece aqui.</p>
+                <button class="btn btn-primary" type="submit">Registrar</button>
+              </form>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <div><h2>Histórico</h2><p>Últimas movimentações registradas</p></div>
+                <div class="filters-inline">
+                  <select id="movement-filter-type">
+                    <option value="">Todos</option>
+                    <option value="entrada">Entradas</option>
+                    <option value="saida">Saídas</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Data</th><th>Produto</th><th>Tipo</th><th class="num">Qtd.</th><th>Origem</th><th>Motivo</th></tr></thead>
+                  <tbody id="movements-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===================== AGENTE ===================== -->
+        <section class="view" id="view-agent">
+          <div class="page-head">
+            <div>
+              <h1>Agente de IA</h1>
+              <p>Comandos em linguagem natural conectados ao banco de dados via API e n8n.</p>
+            </div>
+            <div class="agent-meta">
+              <span class="chip" id="agent-provider">—</span>
+              <span class="chip" id="agent-model">—</span>
+            </div>
+          </div>
+
+          <div class="chat-layout">
+            <article class="card chat-card-main">
+              <div class="chat-head">
+                <div class="chat-avatar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="4"/><circle cx="9" cy="13" r="1.3" fill="currentColor"/><circle cx="15" cy="13" r="1.3" fill="currentColor"/><path d="M12 7V3m-3 0h6"/></svg>
+                </div>
+                <div>
+                  <strong>Agente SmartStock</strong>
+                  <small id="chat-subtitle">online · consultando API REST</small>
+                </div>
+                <span class="live-dot"></span>
+              </div>
+
+              <div class="chat-messages" id="chat-messages" aria-live="polite">
+                <div class="msg bot">
+                  <p>Olá! Sou o agente inteligente do SmartStock. Posso consultar produtos, registrar movimentações, gerar relatórios e identificar produtos abaixo do mínimo.</p>
+                  <p class="msg-hint">Experimente um dos comandos abaixo 👇</p>
+                </div>
+              </div>
+
+              <div class="suggestions" id="chat-suggestions">
+                <button data-prompt="Quais produtos estão abaixo do estoque mínimo?">Estoque abaixo do mínimo</button>
+                <button data-prompt="Listar todos os produtos cadastrados">Listar produtos</button>
+                <button data-prompt="Quantas unidades do Mouse Logitech tem em estoque?">Consultar quantidade</button>
+                <button data-prompt="Registre entrada de 10 unidades do SSD Kingston">Registrar entrada</button>
+                <button data-prompt="Registre saída de 2 unidades do Cabo HDMI">Registrar saída</button>
+                <button data-prompt="Gere um relatório do estoque">Gerar relatório</button>
+              </div>
+
+              <form class="chat-form" id="chat-form">
+                <input id="chat-input" placeholder="Digite um comando, ex.: entrada de 5 unidades do Notebook Dell" autocomplete="off">
+                <button class="btn btn-primary" type="submit" aria-label="Enviar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                </button>
+              </form>
+            </article>
+
+            <aside class="chat-side">
+              <article class="card">
+                <div class="card-head"><div><h2>Fluxo do agente</h2><p>Como a resposta é construída</p></div></div>
+                <ol class="flow-steps">
+                  <li><span>1</span><div><strong>Usuário</strong><small>Envia comando em linguagem natural</small></div></li>
+                  <li><span>2</span><div><strong>Agente de IA</strong><small>Interpreta a intenção</small></div></li>
+                  <li><span>3</span><div><strong>n8n</strong><small>Orquestra o workflow</small></div></li>
+                  <li><span>4</span><div><strong>API REST</strong><small>Executa a operação</small></div></li>
+                  <li><span>5</span><div><strong>PostgreSQL</strong><small>Persiste os dados</small></div></li>
+                  <li><span>6</span><div><strong>Resposta</strong><small>Retorna ao usuário</small></div></li>
+                </ol>
+              </article>
+              <article class="card">
+                <div class="card-head"><div><h2>Ferramentas</h2><p>Disponíveis para o modelo</p></div></div>
+                <ul class="tool-list" id="tool-list"></ul>
+              </article>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ===================== ALERTAS ===================== -->
+        <section class="view" id="view-alerts">
+          <div class="page-head">
+            <div>
+              <h1>Alertas de reposição</h1>
+              <p>Produtos abaixo do estoque mínimo detectados automaticamente.</p>
+            </div>
+            <span class="chip danger" id="alerts-total">0 alertas</span>
+          </div>
+          <div class="alert-grid" id="alerts-grid"></div>
+        </section>
+
+        <!-- ===================== RELATÓRIOS ===================== -->
+        <section class="view" id="view-reports">
+          <div class="page-head">
+            <div>
+              <h1>Relatórios</h1>
+              <p>Resumo consolidado do estoque, valores e movimentações.</p>
+            </div>
+            <div class="page-head-actions">
+              <button class="btn btn-ghost" id="export-csv">Exportar CSV</button>
+              <button class="btn btn-primary" id="print-report">Imprimir / PDF</button>
+            </div>
+          </div>
+
+          <div class="report-summary" id="report-summary"></div>
+
+          <div class="dashboard-grid two">
+            <article class="card">
+              <div class="card-head"><div><h2>Resumo por categoria</h2><p>Produtos, unidades e valor</p></div></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Categoria</th><th class="num">Produtos</th><th class="num">Unidades</th><th class="num">Valor</th></tr></thead>
+                  <tbody id="report-categories"></tbody>
+                </table>
+              </div>
+            </article>
+            <article class="card">
+              <div class="card-head"><div><h2>Produtos críticos</h2><p>Necessitam de reposição</p></div></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Produto</th><th class="num">Saldo</th><th class="num">Mínimo</th><th class="num">Repor</th></tr></thead>
+                  <tbody id="report-low-stock"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-head"><div><h2>Últimas movimentações do relatório</h2><p>Base para auditoria</p></div></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Data</th><th>Produto</th><th>Tipo</th><th class="num">Qtd.</th><th>Origem</th></tr></thead>
+                <tbody id="report-movements"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== CONFIGURAÇÕES ===================== -->
+        <section class="view" id="view-settings">
+          <div class="page-head">
+            <div>
+              <h1>Configurações & integrações</h1>
+              <p>Estado dos componentes da solução e instruções de execução.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <article class="card">
+              <div class="card-head"><div><h2>Status dos serviços</h2><p>Verificado em tempo real</p></div></div>
+              <ul class="service-list">
+                <li><span>API REST</span><em class="dot ok" id="svc-api">online</em></li>
+                <li><span>Banco de dados</span><em class="dot" id="svc-db">—</em></li>
+                <li><span>Modelo de IA</span><em class="dot" id="svc-ia">—</em></li>
+                <li><span>n8n Webhook</span><em class="dot" id="svc-n8n">—</em></li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <div class="card-head"><div><h2>Workflow n8n</h2><p>Agente de estoque com ferramentas HTTP</p></div></div>
+              <p class="muted">Importe o arquivo no n8n, configure a credencial OpenAI e ative o workflow. O webhook fica disponível em <code>POST /webhook/smartstock/chat</code>.</p>
+              <div class="btn-row">
+                <a class="btn btn-ghost" href="/automacao/workflows/smartstock-agent.json" download>Baixar workflow</a>
+                <a class="btn btn-ghost" href="/api/swagger.json" target="_blank" rel="noopener">OpenAPI</a>
+                <button class="btn btn-ghost" id="test-n8n">Testar integração</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-head"><div><h2>Variáveis de ambiente</h2><p>Backend</p></div></div>
+              <pre class="code-block">DATABASE_URL=postgres://user:pass@localhost:5432/smartstock
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o-mini
+N8N_WEBHOOK_URL=http://localhost:5678/webhook/smartstock/chat
+PORT=3000</pre>
+            </article>
+
+            <article class="card">
+              <div class="card-head"><div><h2>Endpoints principais</h2><p>API REST v2</p></div></div>
+              <ul class="endpoint-list">
+                <li><code>GET</code> /api/products</li>
+                <li><code>POST</code> /api/products</li>
+                <li><code>PUT</code> /api/products/:id</li>
+                <li><code>POST</code> /api/movements</li>
+                <li><code>GET</code> /api/alerts</li>
+                <li><code>GET</code> /api/report</li>
+                <li><code>POST</code> /api/agent/chat</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ---------------------------------------------------------- -->
+  <!-- Modal produto                                              -->
+  <!-- ---------------------------------------------------------- -->
+  <div class="modal-backdrop" id="product-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">Novo produto</h2>
+        <button class="icon-btn" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <form id="product-form" class="form">
+        <input type="hidden" id="product-id">
+        <div class="form-row">
+          <label>Nome do produto
+            <input id="product-name" required maxlength="120" placeholder="Ex.: Notebook Dell Inspiron 15">
+          </label>
+          <label>SKU
+            <input id="product-sku" required maxlength="40" placeholder="Ex.: NB-001">
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Categoria
+            <input id="product-category" list="category-options" placeholder="Informatica">
+            <datalist id="category-options"></datalist>
+          </label>
+          <label>Localização
+            <input id="product-location" placeholder="Corredor A">
+          </label>
+        </div>
+        <div class="form-row three">
+          <label>Quantidade
+            <input id="product-quantity" type="number" min="0" step="1" value="0">
+          </label>
+          <label>Estoque mínimo
+            <input id="product-min" type="number" min="0" step="1" value="0">
+          </label>
+          <label>Preço (R$)
+            <input id="product-price" type="number" min="0" step="0.01" value="0">
+          </label>
+        </div>
+        <p class="form-error" id="product-error"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="product-submit">Salvar produto</button>
+        </div>
       </form>
-    </section>
-  </main>
-  <script src="/fun.js"></script>
+    </div>
+  </div>
+
+  <!-- ---------------------------------------------------------- -->
+  <!-- Modal movimentação rápida                                  -->
+  <!-- ---------------------------------------------------------- -->
+  <div class="modal-backdrop" id="quick-movement-modal">
+    <div class="modal small" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Repor estoque</h2>
+        <button class="icon-btn" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <form id="quick-movement-form" class="form">
+        <input type="hidden" id="quick-product-id">
+        <p class="muted" id="quick-product-label"></p>
+        <label>Quantidade de entrada
+          <input id="quick-quantity" type="number" min="1" step="1" value="1" required>
+        </label>
+        <label>Motivo
+          <input id="quick-reason" value="Reposição sugerida pelo agente">
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Registrar entrada</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toasts"></div>
+  <div class="loading-bar" id="loading-bar"></div>
+
+  <script src="/app.js"></script>
 </body>
 </html>
